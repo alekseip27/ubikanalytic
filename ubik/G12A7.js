@@ -89,6 +89,11 @@ let thiseventid        = '';   // primary event id (site_event_id)
 let encodedthiseventid = '';
 let credit_account     = '';   // 'ramp' | 'slash' | …
 let signalidentifier   = '';
+let signalidentifiertwo   = '';
+let pricingnotes = '';
+let purchasescenario = '';
+let organicmovement = '';
+let app142estimate = '';
 let purchaser          = '';
 let evurl              = '';
 let vdidurl            = '';
@@ -768,6 +773,14 @@ function applyQueueItem(q) {
   encodedthiseventid = encodeURIComponent(thiseventid);
   credit_account     = q.credit_account || '';
   signalidentifier   = q.signal_identifier || '';
+  signalidentifiertwo   = q.signal_identifier_two || '';
+  pricingnotes = q.pricing_notes || '';
+  purchasescenario = q.purchase_scenario || '';
+  organicmovement = q.organic_movement || '';
+  app142estimate = q.app_142_estimate || '';
+  
+
+  
   category           = q.category || '';
   purchaser          = q.added_by || '';
   if (purchaser.includes('Jan')) purchaser = 'JJ';
@@ -1065,7 +1078,7 @@ async function createOrderHistory(job) {
     event_date:               getText('date'),
     event_venue:              getText('venue'),
     event_time:               getText('time'),
-    purchase_source:          findSource(evurl).code;
+    purchase_source:          findSource(evurl).code,
     purchase_quantity:        getValue('purchasequantity'),
     purchase_quantity_total:  getText('amountbought2'),
     confirmation:             getValue('purchaseconfirmation'),
@@ -1081,6 +1094,11 @@ async function createOrderHistory(job) {
     did_not_select_wc:        $id('willcall')?.checked ?? false,
     purchase_urgency:         getText('purchaseurgency'),
     signal_identifier:        signalidentifier,
+    signal_identifier_two:    signalidentifiertwo,
+    pricing_notes:    pricingnotes,
+    purchase_scenario:        purchasescenario,
+    organic_movement:        organicmovement,
+    app_142_estimate:        app142estimate,
     purchaser,
     primary_event_url:        evurl,
     vivid_event_url:          vdidurl,
