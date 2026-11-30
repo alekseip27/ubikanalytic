@@ -464,6 +464,7 @@ function populateEmails(stateKey, prevEmail = '') {
 
   const cachedPrev = (prevEmail || select.value || '').trim();
   const sourceCode = getsource(getText('url'));
+  
 
   const options = accounts
     .filter((a) => a && a.state === stateKey && a.email)
@@ -801,6 +802,7 @@ function applyQueueItem(q) {
   applyQueueAmounts(q);
   setText('section',        q.section);
   setText('purchasesource', q.scraper_name);
+  setText('purchasesources', q.scraper_name);
   setText('eventid',        q.event_id);
   setText('purchasealltime', (q.purchase_total == null || String(q.purchase_total) === '') ? '0' : q.purchase_total);
   if (q.presale_code) setText('presalecode', q.presale_code);
@@ -1046,6 +1048,8 @@ async function updatePrimaryEvent(allTimeCombined, email) {
   }
 }
 
+
+
 /** Step 4 — create the order-history row (was part3). */
 async function createOrderHistory(job) {
   const now           = moment.tz(NY_TZ);
@@ -1061,7 +1065,7 @@ async function createOrderHistory(job) {
     event_date:               getText('date'),
     event_venue:              getText('venue'),
     event_time:               getText('time'),
-    purchase_source:          getText('purchasesource'),
+    purchase_source:          findSource(evurl).code;
     purchase_quantity:        getValue('purchasequantity'),
     purchase_quantity_total:  getText('amountbought2'),
     confirmation:             getValue('purchaseconfirmation'),
