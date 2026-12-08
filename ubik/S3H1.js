@@ -174,6 +174,10 @@ function getEvents(fetchurl) {
         const venuenamecard = card.getElementsByClassName('main-text-venuen')[0]
         venuenamecard.textContent = events.venue_name;
 
+        const sourcecard = card.getElementsByClassName('main-text-sourcen')[0]
+        sourcecard.textContent = events.purchase_source
+        
+
         if (venuenamecard.textContent.length > 10) {
           venuenamecard.textContent = events.venue_name.slice(0, 10) + '...'
         }
