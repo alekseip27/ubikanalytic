@@ -258,7 +258,27 @@ document.querySelector('#search-button').addEventListener("click", () => {
     }
 });
 
-function getEvents(fetchurl) {
+// Shared load so several callers waiting at once trigger only one request
+let sourceInstructionsLoading = null;
+function ensureSourceInstructions() {
+    if (sourceInstructions.length) return Promise.resolve();
+    if (!sourceInstructionsLoading) {
+        sourceInstructionsLoading = initializeSourceInstructions().finally(() => {
+            sourceInstructionsLoading = null;
+        });
+    }
+    return sourceInstructionsLoading;
+}
+
+function getEvents(fetchurl, waitedForSources) {
+
+    // Cards are only drawn once the source list is in, whichever way the search was started
+    // (search button, page arrows or another script). Without it every card's source
+    // label is left as the template text and the chart says "undefined Primary".
+    if (!sourceInstructions.length && !waitedForSources) {
+        ensureSourceInstructions().then(() => getEvents(fetchurl, true));
+        return;
+    }
 
     $('.eventbox-chart').not('#samplestyle').remove();
     document.querySelector('#samplestyle').style.display = "none";
