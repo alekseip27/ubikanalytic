@@ -1,5 +1,11 @@
-
 let sourceInstructions = [];
+
+// Sources matched by event/venue ID prefix instead of URL (their links point to venue sites)
+const PREFIX_MATCH_SOURCES = new Set(['open', 'opendate']);
+
+function isPrefixMatchSource(record) {
+  return PREFIX_MATCH_SOURCES.has(String(record.source || '').trim().toLowerCase());
+}
 
 function initializeSourceInstructions() {
   return fetch('https://ubik.wiki/api/source-instructions/?limit=100', {
@@ -23,7 +29,10 @@ function initializeSourceInstructions() {
     });
 }
 
-function retrievefetch(url) {
+// retrievefetch(url, ...ids) — ids are optional event/venue IDs, used for OPEN ("opd-...") events
+function retrievefetch(url, ...ids) {
+  url = url || '';
+
   if (!sourceInstructions.length) {
     console.log("Source instructions not loaded yet.");
     return {
@@ -33,7 +42,26 @@ function retrievefetch(url) {
     };
   }
 
-  let matchingRecord = sourceInstructions.find(record => {
+  // 1. ID prefix first (OPEN): its events link to venue sites, which could
+  //    otherwise match another source's URL token
+  const idList = ids
+    .flat()
+    .map(v => String(v ?? '').trim().toLowerCase())
+    .filter(Boolean);
+
+  const prefixRecord = idList.length
+    ? sourceInstructions.find(record => {
+        if (!isPrefixMatchSource(record)) return false;
+        return [record.event_prefix, record.venue_prefix]
+          .map(p => String(p || '').trim().toLowerCase())
+          .filter(Boolean)
+          .some(prefix => idList.some(id => id.startsWith(prefix)));
+      })
+    : null;
+
+  // 2. URL token match for every other source
+  let matchingRecord = prefixRecord || sourceInstructions.find(record => {
+    if (isPrefixMatchSource(record)) return false;
     if (record.contains) {
       let tokens = record.contains.split(',');
       return tokens.some(token => url.includes(token.trim()));
@@ -149,6 +177,10 @@ if (keywords5 === 'seatgeek') {
 if (keywords5 === 'ticketmaster-mexico') {
     params.push(`site_event_id__icontains=tm-mx`);
 }
+// OPEN events: needs an option with value "open" in #sourceselect
+if (keywords5 === 'open') {
+    params.push(`site_event_id__icontains=opd-`);
+}
 
 
 if (keywords5 === 'nonseeticketstmaxsgeek') {
@@ -216,8 +248,14 @@ if (keywords6 === 'before10') {
 
 document.querySelector('#search-button').addEventListener("click", () => {
     savedevents = [];
-    initializeSourceInstructions()
-    constructURL();
+    // Instructions are refreshed on every search, but the first search waits for them,
+    // otherwise the cards' source labels can stay empty
+    const instructionsLoading = initializeSourceInstructions();
+    if (sourceInstructions.length) {
+        constructURL();
+    } else {
+        instructionsLoading.then(() => constructURL());
+    }
 });
 
 function getEvents(fetchurl) {
@@ -433,14 +471,16 @@ function getEvents(fetchurl) {
                     card.getElementsByClassName('chart-time-box')[0].style.display = 'none';
                 }
 
-                let prefixes = retrievefetch(eventUrl);
+                // IDs are passed so OPEN ("opd-...") events are recognised even when their URL is a venue site
+                let prefixes = retrievefetch(eventUrl, eventData.site_event_id, eventData.site_venue_id);
 
                 if(prefixes && prefixes.source){
                 txtsource.textContent = prefixes.source
                 }
 
 
-                if (eventData.event_url.includes('ticketmaster') || eventData.event_url.includes('livenation')) {
+                // `|| ''` so an event with no URL doesn't stop the remaining cards from rendering
+                if ((eventData.event_url || '').includes('ticketmaster') || (eventData.event_url || '').includes('livenation')) {
                     eventname.addEventListener('click', function () {
                         copyToClipboard('http://142.93.115.105:8100/event/' + evid + '/details/');
                     });
@@ -478,7 +518,7 @@ function getEvents(fetchurl) {
 
                 // Modified: Only hide the chart container if there is no data (labels empty)
                 // and the event is not from Ticketmaster/LiveNation.
-                let eventUrlLower = eventData.event_url.toLowerCase();
+                let eventUrlLower = (eventData.event_url || '').toLowerCase();
                 if (labels.length === 0 &&
                     !eventUrlLower.includes('ticketmaster') &&
                     !eventUrlLower.includes('livenation')) {
@@ -601,7 +641,7 @@ function updateChartWithPrimaryAndPreferred(eventData, chart) {
     let preferredDataArr = [];
     let counts = eventData.counts;
     let venueid = eventData.site_venue_id;
-    let prefixes = retrievefetch(eventData.event_url);
+    let prefixes = retrievefetch(eventData.event_url, eventData.site_event_id, venueid);
 
     chart.data.datasets[0].label = `${prefixes.source} Primary`;
     chart.data.datasets.splice(1, 3);
