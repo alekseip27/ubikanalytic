@@ -725,7 +725,7 @@
         if (signal && signal.aborted) return;
         if (!Array.isArray(counts)) counts = [];
 
-        const details = getSourceDetails(events.event_url);
+        const details = getSourceDetails(events.event_url,events.site_event_id);
         chart.data.datasets[0].label = `${details.source.toUpperCase()} Primary`;
         chart.data.datasets.splice(1);
         chart.update();
