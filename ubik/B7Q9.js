@@ -116,6 +116,10 @@
     const abortControllers = [];
     let sourceInstructionsMap = new Map();
     let sourceTokens = [];
+
+    // Sources matched by event/venue ID prefix instead of URL (their links point to venue sites)
+    const PREFIX_MATCH_SOURCES = new Set(['open', 'opendate']);
+    let sourcePrefixTokens = [];
     let isAdmin = false;
     let refreshInFlight = null;
     let previousAsapIds = null;
@@ -435,24 +439,37 @@
             });
 
             const map = new Map();
+            const prefixes = [];
+
             results.forEach(record => {
-                if (!record.contains) return;
-                record.contains
+                const details = {
+                    source: record.source,
+                    event_prefix: record.event_prefix,
+                    venue_prefix: record.venue_prefix
+                };
+
+                // OPEN / Opendate: match by ID prefix (event_prefix / venue_prefix)
+                if (PREFIX_MATCH_SOURCES.has(String(record.source || '').trim().toLowerCase())) {
+                    new Set(
+                        [record.event_prefix, record.venue_prefix]
+                            .map(p => String(p || '').trim().toLowerCase())
+                            .filter(Boolean)
+                    ).forEach(p => prefixes.push([p, details]));
+                    return;
+                }
+
+                // Everyone else: match by URL token in "contains"
+                String(record.contains || '')
                     .split(',')
                     .map(t => t.trim())
                     .filter(Boolean)
-                    .forEach(t => {
-                        map.set(t, {
-                            source: record.source,
-                            event_prefix: record.event_prefix,
-                            venue_prefix: record.venue_prefix
-                        });
-                    });
+                    .forEach(t => map.set(t, details));
             });
 
             sourceInstructionsMap = map;
             // Longest token first so "ticketmaster.com.mx" wins over "ticketmaster"
             sourceTokens = Array.from(map.entries()).sort((a, b) => b[0].length - a[0].length);
+            sourcePrefixTokens = prefixes.sort((a, b) => b[0].length - a[0].length);
 
             console.log(`Loaded ${results.length} source instructions.`);
             initsource = true;
@@ -463,19 +480,35 @@
         }
     }
 
-    function getSourceDetails(url) {
-        if (!url || typeof url !== 'string') {
-            return { ...DEFAULT_SOURCE_DETAILS, url: url || '' };
-        }
-        if (sourceTokens.length === 0) {
-            return { ...DEFAULT_SOURCE_DETAILS, url };
-        }
-        for (const [tokenStr, details] of sourceTokens) {
-            if (url.includes(tokenStr)) {
-                return { ...details, url };
+    // getSourceDetails(url, ...ids) — ids are optional event/venue IDs (e.g. "opd-...")
+    function getSourceDetails(url, ...ids) {
+        const safeUrl = url || '';
+
+        // 1. ID prefix first: OPEN events link to venue sites, which could otherwise
+        //    match another source's URL token
+        const idList = ids
+            .flat()
+            .map(v => String(v ?? '').trim().toLowerCase())
+            .filter(Boolean);
+
+        if (idList.length) {
+            for (const [prefix, details] of sourcePrefixTokens) {
+                if (idList.some(id => id.startsWith(prefix))) {
+                    return { ...details, url: safeUrl };
+                }
             }
         }
-        return { ...DEFAULT_SOURCE_DETAILS, url };
+
+        // 2. URL token match (unchanged behaviour)
+        if (typeof url === 'string' && url) {
+            for (const [tokenStr, details] of sourceTokens) {
+                if (url.includes(tokenStr)) {
+                    return { ...details, url };
+                }
+            }
+        }
+
+        return { ...DEFAULT_SOURCE_DETAILS, url: safeUrl };
     }
 
     // ============================================================
@@ -630,7 +663,7 @@
         let counts = parseLooseJSON(events.counts);
         if (!Array.isArray(counts)) counts = [];
         const venueid = events.site_venue_id;
-        const details = getSourceDetails(events.event_url);
+        const details = getSourceDetails(events.event_url, events.event_id, venueid);
 
         chart.data.datasets[0].label = `${details.source.toUpperCase()} Primary`;
         chart.data.datasets.splice(1);
@@ -1133,7 +1166,11 @@
     function relabelSources() {
         document.querySelectorAll('.event-box').forEach(card => {
             if (card.id === 'samplestyle') return;
-            const details = getSourceDetails(card.getAttribute('url'));
+            const details = getSourceDetails(
+                card.getAttribute('url'),
+                card.getAttribute('eventid'),
+                card.getAttribute('venueid')
+            );
             card.setAttribute('source', details.source);
             setTextEl(card.querySelector('.main-text-src'), details.source);
         });
@@ -1226,8 +1263,13 @@
         showIf(charticon, chartBase);
         bindChartIconClick(card, events);
 
-        // Source
-        const details = getSourceDetails(url);
+        // Source (event ID passed so "opd-..." events show as OPEN)
+        const cachedVenue = venueCache.get(String(eventId).toLowerCase());
+        const details = getSourceDetails(
+            url,
+            eventId,
+            cachedVenue && cachedVenue.result && cachedVenue.result.site_venue_id
+        );
         setTextEl(q('main-text-src'), details.source);
         card.setAttribute('source', details.source);
 
