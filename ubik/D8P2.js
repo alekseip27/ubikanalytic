@@ -3,7 +3,7 @@ let intervalIds;
 let sourceInstructions = [];
 
 // Sources matched by event/venue ID prefix instead of URL (their links point to venue sites)
-const PREFIX_MATCH_SOURCES = new Set(['opendate']);
+const PREFIX_MATCH_SOURCES = new Set(['OPEN']);
 
 function isPrefixMatchSource(record) {
     return PREFIX_MATCH_SOURCES.has(String(record.source || '').trim().toLowerCase());
