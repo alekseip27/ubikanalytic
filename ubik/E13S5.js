@@ -581,37 +581,52 @@
         setDatasetValuesByLabel(vs, 'SH Min Price', sh.minByLabel, newIndex);
         vs.update();
     }
-
+    
     // ============================================================
     // Source instructions
     // ============================================================
 
-    async function initializeSourceInstructions() {
+    // Sources matched by event/venue ID prefix instead of URL (their links point to venue sites)
+    const PREFIX_MATCH_SOURCES = new Set(['opendate']);
+    let sourcePrefixTokens = [];   async function initializeSourceInstructions() {
         try {
             const results = await fetchAllPages(`${API}/source-instructions/?limit=100`, {
                 headers: authHeaders()
             });
 
             const map = new Map();
+            const prefixes = [];
+
             results.forEach(record => {
-                if (!record.contains) return;
-                record.contains
+                const details = {
+                    source: record.source,
+                    event_prefix: record.event_prefix,
+                    venue_prefix: record.venue_prefix
+                };
+
+                // Opendate (and anything else in PREFIX_MATCH_SOURCES): match by ID prefix
+                if (PREFIX_MATCH_SOURCES.has((record.source || '').trim().toLowerCase())) {
+                    new Set(
+                        [record.event_prefix, record.venue_prefix]
+                            .map(p => (p || '').trim().toLowerCase())
+                            .filter(Boolean)
+                    ).forEach(p => prefixes.push([p, details]));
+                    return;
+                }
+
+                // Everyone else: match by URL token in "contains"
+                (record.contains || '')
                     .split(',')
                     .map(t => t.trim())
                     .filter(Boolean)
-                    .forEach(t => {
-                        map.set(t, {
-                            source: record.source,
-                            event_prefix: record.event_prefix,
-                            venue_prefix: record.venue_prefix
-                        });
-                    });
+                    .forEach(t => map.set(t, details));
             });
 
             sourceInstructionsMap = map;
             window.sourceInstructionsMap = map;
             // Longest token first so "ticketmaster.com.mx" wins over "ticketmaster"
             sourceTokens = Array.from(map.entries()).sort((a, b) => b[0].length - a[0].length);
+            sourcePrefixTokens = prefixes.sort((a, b) => b[0].length - a[0].length);
 
             console.log(`Loaded ${results.length} source instructions.`);
             return true;
@@ -621,23 +636,45 @@
         }
     }
 
-    function getSourceDetails(url) {
-        if (!url || typeof url !== 'string') {
-            return { ...DEFAULT_SOURCE_DETAILS, url: url || '' };
-        }
-        for (const [tokenStr, details] of sourceTokens) {
-            if (url.includes(tokenStr)) {
-                return { ...details, url };
+  function getSourceDetails(url, ...ids) {
+        const safeUrl = url || '';
+
+        // 1. ID prefix first: Opendate events often link to the venue's own site,
+        //    which could otherwise match another source's URL token (e.g. barrymorelive.com)
+        const idList = ids
+            .flat()
+            .map(v => String(v ?? '').trim().toLowerCase())
+            .filter(Boolean);
+
+        if (idList.length) {
+            for (const [prefix, details] of sourcePrefixTokens) {
+                if (idList.some(id => id.startsWith(prefix))) {
+                    return { ...details, url: safeUrl };
+                }
             }
         }
-        return { ...DEFAULT_SOURCE_DETAILS, url };
+
+        // 2. URL token match (unchanged behaviour)
+        if (typeof url === 'string') {
+            for (const [tokenStr, details] of sourceTokens) {
+                if (url.includes(tokenStr)) {
+                    return { ...details, url };
+                }
+            }
+        }
+
+        return { ...DEFAULT_SOURCE_DETAILS, url: safeUrl };
     }
 
+    function getCardSourceIds(card) {
+        return (card.getAttribute('srcids') || '').split(',');
+    }
+    
     // Updates source labels on cards rendered before the instructions finished loading
     function relabelSources() {
         document.querySelectorAll('.event-box').forEach(card => {
             if (card.id === 'samplestyle') return;
-            const details = getSourceDetails(card.getAttribute('url'));
+            const details = getSourceDetails(card.getAttribute('url'), getCardSourceIds(card));
             card.setAttribute('source', details.source);
             setTextEl(card.querySelector('.main-textsource'), details.source);
         });
@@ -1477,6 +1514,7 @@
 
         card.removeAttribute('id');
         card.setAttribute('checked', 'false');
+        card.setAttribute('srcids', [events.id, events.event_id, events.site_event_id, events.site_venue_id].filter(Boolean).join(','));
         setAttr(card, 'name', events.event_name);
         setAttr(card, 'url', url);
         setAttr(card, 'country', events.country);
@@ -1549,7 +1587,7 @@
 
         // Source
         const txtsource = q('main-textsource');
-        const details = getSourceDetails(url);
+        const details = getSourceDetails(card.getAttribute('url'), getCardSourceIds(card));
         setTextEl(txtsource, details.source);
         card.setAttribute('source', details.source);
         if (isTM && txtsource) {
