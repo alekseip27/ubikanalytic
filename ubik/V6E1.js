@@ -1,4 +1,3 @@
-
 let intervalIds;
 function retryClickingSearchBar() {
     if (token.length === 40) {
@@ -18,6 +17,27 @@ const DEFAULT_SOURCE_DETAILS = {
 };
 
 let sourceInstructionsMap = new Map();
+
+// Sources recognised by the typed ID prefix instead of the URL (OPEN links point to venue sites).
+// To add an OPEN event/venue, type the ID with "opd-" in front.
+const PREFIX_MATCH_SOURCES = new Set(['open', 'opendate']);
+let sourcePrefixTokens = [];
+
+function isPrefixMatchSource(details) {
+    return PREFIX_MATCH_SOURCES.has(String((details && details.source) || '').trim().toLowerCase());
+}
+
+// Adds the source prefix to a typed ID. For OPEN, an ID typed with "opd-" already
+// keeps a single prefix (normalised to lower case) instead of becoming "opd-opd-...".
+function addPrefix(details, prefix, id) {
+    if (isPrefixMatchSource(details)) {
+        const p = String(prefix || '');
+        const v = String(id || '');
+        return v.toLowerCase().startsWith(p.toLowerCase()) ? p + v.slice(p.length) : p + v;
+    }
+    return prefix + id;
+}
+
 async function initializeSourceInstructions() {
     try {
         const response = await fetch('https://ubik.wiki/api/source-instructions/?limit=100', {
@@ -33,6 +53,7 @@ async function initializeSourceInstructions() {
         const results = data.results || [];
 
         sourceInstructionsMap = new Map();
+        sourcePrefixTokens = [];
 
 
         const prefixEventSelect = document.getElementById('prefix-event');
@@ -56,6 +77,24 @@ venuePrefixSelect.appendChild(venueDefaultOption);
         const venuePrefixes = new Map();
 
         results.forEach(record => {
+            // OPEN: matched by ID prefix, and listed in both "Prefix" dropdowns
+            if (isPrefixMatchSource(record)) {
+                const details = {
+                    source: record.source,
+                    event_prefix: record.event_prefix,
+                    venue_prefix: record.venue_prefix
+                };
+                new Set(
+                    [record.event_prefix, record.venue_prefix]
+                        .map(p => String(p || '').trim().toLowerCase())
+                        .filter(Boolean)
+                ).forEach(p => sourcePrefixTokens.push([p, details]));
+
+                if (record.event_prefix) eventPrefixes.set(record.event_prefix, record.source);
+                if (record.venue_prefix) venuePrefixes.set(record.venue_prefix, record.source);
+                return;
+            }
+
             if (record.contains) {
                 const tokens = record.contains.split(',').map(token => token.trim());
                 tokens.forEach(token => {
@@ -96,7 +135,23 @@ venuePrefixSelect.appendChild(venueDefaultOption);
         return false;
     }
 }
-  function getSourceDetails(url) {
+  // getSourceDetails(url, ...ids) — ids are the typed event/venue IDs; "opd-..." means OPEN
+  function getSourceDetails(url, ...ids) {
+    url = url || '';
+
+    const idList = ids
+      .flat()
+      .map(v => String(v ?? '').trim().toLowerCase())
+      .filter(Boolean);
+
+    if (idList.length) {
+      for (const [prefix, details] of sourcePrefixTokens) {
+        if (idList.some(id => id.startsWith(prefix))) {
+          return { ...details, url };
+        }
+      }
+    }
+
     if (sourceInstructionsMap.size === 0) {
       console.log("Source instructions not loaded yet.");
       return { ...DEFAULT_SOURCE_DETAILS, url };
@@ -280,15 +335,14 @@ $('#event_date').datepicker({
   let venueprefix;
   let source;
 
-const details = getSourceDetails(eventurl);
+  let venueid =  document.querySelector('#site_venue_id').value;
+  let eventid =  document.querySelector('#site_event_id').value;
+
+// Typed IDs are passed so an "opd-..." event/venue ID marks the event as OPEN
+const details = getSourceDetails(eventurl, eventid, venueid);
 source = details.source;
 venueprefix = details.venue_prefix
 prefix = details.event_prefix
-
-
-
-  let venueid =  document.querySelector('#site_venue_id').value;
-  let eventid =  document.querySelector('#site_event_id').value;
 
   let eventname = document.querySelector('#event_name').value;
   let eventtime = document.querySelector('#event_time').value;
@@ -298,8 +352,8 @@ prefix = details.event_prefix
   var endpointUrl = "https://ubik.wiki/api/create/primary-events/";
 
   var params = {
-    "site_event_id": prefix + eventid,
-    "site_venue_id": venueprefix + venueid,
+    "site_event_id": addPrefix(details, prefix, eventid),
+    "site_venue_id": addPrefix(details, venueprefix, venueid),
     "name": eventname,
     "event_url": eventurl,
     "time": eventtime,
@@ -360,12 +414,13 @@ prefix = details.event_prefix
 
   var venueUrl = document.querySelector('#venueurl').value
 
-  const details = getSourceDetails(venueUrl);
+  // Typed venue ID is passed so an "opd-..." venue ID marks the venue as OPEN
+  const details = getSourceDetails(venueUrl, document.querySelector('#venueid').value);
   source2 = details.source;
   venueprefix2 = details.venue_prefix
 
 
-      venueids = venueprefix2 + document.querySelector('#venueid').value
+      venueids = addPrefix(details, venueprefix2, document.querySelector('#venueid').value)
 
       let venuename = document.querySelector('#venuename').value
       let venueurl = document.querySelector('#venueurl').value
@@ -451,5 +506,3 @@ prefix = details.event_prefix
         document.querySelector('#errortext2').textContent = "Error: Venue Already Exists:"
       });
       })
-
-
