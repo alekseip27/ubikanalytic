@@ -1,7 +1,11 @@
-
-
-
 let sourceInstructions = [];
+
+// Sources matched by event/venue ID prefix instead of URL (their links point to venue sites)
+const PREFIX_MATCH_SOURCES = new Set(['open', 'opendate']);
+
+function isPrefixMatchSource(record) {
+  return PREFIX_MATCH_SOURCES.has(String(record.source || '').trim().toLowerCase());
+}
 
 function initializeSourceInstructions() {
   return fetch('https://ubik.wiki/api/source-instructions/?limit=100', {
@@ -25,7 +29,10 @@ function initializeSourceInstructions() {
     });
 }
 
-function retrievefetch(url) {
+// retrievefetch(url, ...ids) — ids are optional event/venue IDs, used for OPEN ("opd-...") events
+function retrievefetch(url, ...ids) {
+  url = url || '';
+
   if (!sourceInstructions.length) {
     console.log("Source instructions not loaded yet.");
     return {
@@ -35,7 +42,26 @@ function retrievefetch(url) {
     };
   }
 
-  let matchingRecord = sourceInstructions.find(record => {
+  // 1. ID prefix first (OPEN): its events link to venue sites, which could
+  //    otherwise match another source's URL token
+  const idList = ids
+    .flat()
+    .map(v => String(v ?? '').trim().toLowerCase())
+    .filter(Boolean);
+
+  const prefixRecord = idList.length
+    ? sourceInstructions.find(record => {
+        if (!isPrefixMatchSource(record)) return false;
+        return [record.event_prefix, record.venue_prefix]
+          .map(p => String(p || '').trim().toLowerCase())
+          .filter(Boolean)
+          .some(prefix => idList.some(id => id.startsWith(prefix)));
+      })
+    : null;
+
+  // 2. URL token match for every other source
+  let matchingRecord = prefixRecord || sourceInstructions.find(record => {
+    if (isPrefixMatchSource(record)) return false;
     if (record.contains) {
       let tokens = record.contains.split(',');
       return tokens.some(token => url.includes(token.trim()));
@@ -91,7 +117,8 @@ function getdata(){
     document.querySelector('#time').textContent =  events.time
     document.querySelector('#url').textContent =  events.event_url
 
-    let prefixes = retrievefetch(events.event_url);
+    // IDs are passed so OPEN ("opd-...") events are recognised even when their URL is a venue site
+    let prefixes = retrievefetch(events.event_url, event_id, events.site_event_id, events.site_venue_id);
     if(prefixes && prefixes.source){
     document.getElementById('purchasesource').textContent = prefixes.source
     }
@@ -131,8 +158,9 @@ function getdata(){
     
     function retryClickingSearchBar() {
     if (token.length === 40) {
-    getdata()
-    initializeSourceInstructions()
+    // Source instructions first, so the event's source is known when the event is shown
+    // (previously both ran at once and #purchasesource could stay empty)
+    initializeSourceInstructions().then(getdata)
 
     clearInterval(intervalIds);
     }}
@@ -343,4 +371,3 @@ function emailpart1() {
           }, 2000);
         }
       }, 1000);
-    
