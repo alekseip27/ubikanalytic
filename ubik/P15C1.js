@@ -19,6 +19,10 @@ const DEFAULT_SOURCE_DETAILS = {
 
   let sourceInstructionsMap = new Map();
 
+  // Sources matched by event/venue ID prefix instead of URL (their links point to venue sites)
+  const PREFIX_MATCH_SOURCES = new Set(['open', 'opendate']);
+  let sourcePrefixTokens = [];
+
 
  async function initializeSourceInstructions() {
     try {
@@ -35,7 +39,23 @@ const DEFAULT_SOURCE_DETAILS = {
       const results = data.results || [];
 
       sourceInstructionsMap = new Map();
+      sourcePrefixTokens = [];
       results.forEach(record => {
+        // OPEN: matched by ID prefix (event_prefix / venue_prefix)
+        if (PREFIX_MATCH_SOURCES.has(String(record.source || '').trim().toLowerCase())) {
+          const details = {
+            source: record.source,
+            event_prefix: record.event_prefix,
+            venue_prefix: record.venue_prefix
+          };
+          new Set(
+            [record.event_prefix, record.venue_prefix]
+              .map(p => String(p || '').trim().toLowerCase())
+              .filter(Boolean)
+          ).forEach(p => sourcePrefixTokens.push([p, details]));
+          return;
+        }
+
         if (record.contains) {
           const tokens = record.contains.split(',').map(token => token.trim());
           tokens.forEach(token => {
@@ -58,7 +78,23 @@ const DEFAULT_SOURCE_DETAILS = {
   }
 
 
-  function getSourceDetails(url) {
+  // getSourceDetails(url, ...ids) — ids are optional event/venue IDs; "opd-..." means OPEN
+  function getSourceDetails(url, ...ids) {
+    url = url || '';
+
+    const idList = ids
+      .flat()
+      .map(v => String(v ?? '').trim().toLowerCase())
+      .filter(Boolean);
+
+    if (idList.length) {
+      for (const [prefix, details] of sourcePrefixTokens) {
+        if (idList.some(id => id.startsWith(prefix))) {
+          return { ...details, url };
+        }
+      }
+    }
+
     if (sourceInstructionsMap.size === 0) {
       console.log("Source instructions not loaded yet.");
       return { ...DEFAULT_SOURCE_DETAILS, url };
@@ -799,7 +835,8 @@ async function getchartprimary() {
         if (exists > 0) {
             const event = data.results[0];
             const counts = event.counts;
-            let details = getSourceDetails(event.event_url)
+            // IDs are passed so OPEN ("opd-...") events are recognised even when their URL is a venue site
+            let details = getSourceDetails(event.event_url, event.site_event_id, event.site_venue_id)
             let source = details.source
             let evname = event.name
             let evdate = event.date
@@ -819,8 +856,10 @@ async function getchartprimary() {
 
 
             let evids = event.site_event_id;
-            let url = event.event_url
-            if (evids.includes('tm')) evids = evids.substring(2);
+            let url = event.event_url || ''
+            // startsWith, not includes: an ID like "opd-christmas-show" contains "tm" and
+            // would otherwise lose its first 2 characters
+            if (evids.startsWith('tm')) evids = evids.substring(2);
 
             document.querySelector('#urlmain').setAttribute('url', event.event_url);
             document.querySelector('#mainurl').value = event.event_url;
@@ -2763,7 +2802,7 @@ function computeTevoDailySeries(results, parseDate) {
     if (!dayLabel) continue;
 
     const totalTickets = Number(r?.total_amount ?? 0);
-    
+
     const sections = Array.isArray(r?.tickets_by_sections) ? r.tickets_by_sections : [];
     let minPrice = null;
     for (const s of sections) {
