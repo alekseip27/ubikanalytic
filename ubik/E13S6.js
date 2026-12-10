@@ -587,7 +587,7 @@
     // ============================================================
 
     // Sources matched by event/venue ID prefix instead of URL (their links point to venue sites)
-    const PREFIX_MATCH_SOURCES = new Set(['opendate']);
+    const PREFIX_MATCH_SOURCES = new Set(['open']);
     let sourcePrefixTokens = [];   async function initializeSourceInstructions() {
         try {
             const results = await fetchAllPages(`${API}/source-instructions/?limit=100`, {
