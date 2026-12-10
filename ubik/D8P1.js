@@ -2,6 +2,13 @@ let selected = [];
 let intervalIds;
 let sourceInstructions = [];
 
+// Sources matched by event/venue ID prefix instead of URL (their links point to venue sites)
+const PREFIX_MATCH_SOURCES = new Set(['opendate']);
+
+function isPrefixMatchSource(record) {
+    return PREFIX_MATCH_SOURCES.has(String(record.source || '').trim().toLowerCase());
+}
+
 // Stamps the current US Eastern time (daylight saving handled by moment-timezone).
 // dategoal / estdates / vividurl used to be implicit globals; they are now set on
 // window explicitly so they still exist for any other script on the page.
@@ -47,7 +54,8 @@ function initializeSourceInstructions() {
         });
 }
 
-function retrievefetch(url) {
+// retrievefetch(url, ...ids) — ids are optional event/venue IDs, used for Opendate-style sources
+function retrievefetch(url, ...ids) {
     url = url || '';
 
     // Every return path carries a `source`, so callers can rely on it being a string.
@@ -63,8 +71,28 @@ function retrievefetch(url) {
         return fallback;
     }
 
-    const matchingRecord = sourceInstructions.find(record => {
-        if (!record.contains) {
+    // 1. ID prefix first (Opendate): its events link to venue sites, which could
+    //    otherwise match another source's URL token
+    const idList = ids
+        .flat()
+        .map(v => String(v ?? '').trim().toLowerCase())
+        .filter(Boolean);
+
+    const prefixRecord = idList.length
+        ? sourceInstructions.find(record => {
+            if (!isPrefixMatchSource(record)) {
+                return false;
+            }
+            return [record.event_prefix, record.venue_prefix]
+                .map(p => String(p || '').trim().toLowerCase())
+                .filter(Boolean)
+                .some(prefix => idList.some(id => id.startsWith(prefix)));
+        })
+        : null;
+
+    // 2. URL token match for every other source
+    const matchingRecord = prefixRecord || sourceInstructions.find(record => {
+        if (isPrefixMatchSource(record) || !record.contains) {
             return false;
         }
         return record.contains
@@ -117,7 +145,13 @@ async function loadEventDetails() {
     document.getElementById('event').textContent = eventData.event_name;
     document.getElementById('venue').textContent = eventData.venue_name;
 
-    const prefixes = retrievefetch(eventData.event_url);
+    // IDs are passed so Opendate ("opd-...") events are recognised even when their URL is a venue site
+    const prefixes = retrievefetch(
+        eventData.event_url,
+        pkid,
+        eventData.site_event_id,
+        eventData.site_venue_id
+    );
     document.getElementById('source').textContent = prefixes.source;
 
     if (prefixes.source.includes('TM')) {
