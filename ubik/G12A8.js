@@ -58,6 +58,15 @@ const SOURCES = [
 ];
 const DEFAULT_SOURCE = { match: '', code: 'OTHER', instructionsId: '30' };
 
+/**
+ * Sources identified by the event-id prefix instead of the URL. Checked before SOURCES,
+ * because their events link to venue sites that could match another source above.
+ * `instructionsId` is the source-instructions row (OPEN = 1068).
+ */
+const ID_PREFIX_SOURCES = [
+  { prefix: 'opd-', code: 'OPEN', instructionsId: '1068' },
+];
+
 /** Sources that use the stricter "TM-only" purchasing-account filter. */
 const TM_FAMILY = ['ticketmaster.com', 'ticketmaster.ca', 'livenation.com', 'livenation.ca', 'axs.com', 'dice.fm'];
 
@@ -280,12 +289,20 @@ async function copyText(text) {
 /*  Sources / states                                                   */
 /* ================================================================== */
 
-function findSource(eventUrl) {
+/**
+ * eventId defaults to this page's event (thiseventid), so every existing call
+ * picks up OPEN ("opd-...") events without being changed.
+ */
+function findSource(eventUrl, eventId = thiseventid) {
+  const id = String(eventId || '').trim().toLowerCase();
+  const byId = id && ID_PREFIX_SOURCES.find((s) => id.startsWith(s.prefix));
+  if (byId) return byId;
+
   const url = String(eventUrl || '').toLowerCase();
   return SOURCES.find((s) => url.includes(s.match)) || DEFAULT_SOURCE;
 }
-function getsource(eventUrl)   { return findSource(eventUrl).code; }
-function getsourceid(eventUrl) { return findSource(eventUrl).instructionsId; }
+function getsource(eventUrl, eventId)   { return findSource(eventUrl, eventId).code; }
+function getsourceid(eventUrl, eventId) { return findSource(eventUrl, eventId).instructionsId; }
 function isTmFamily(eventUrl) {
   const url = String(eventUrl || '').toLowerCase();
   return TM_FAMILY.some((d) => url.includes(d));
@@ -469,7 +486,7 @@ function populateEmails(stateKey, prevEmail = '') {
 
   const cachedPrev = (prevEmail || select.value || '').trim();
   const sourceCode = getsource(getText('url'));
-  
+
 
   const options = accounts
     .filter((a) => a && a.state === stateKey && a.email)
@@ -778,9 +795,9 @@ function applyQueueItem(q) {
   purchasescenario = q.purchase_scenario || '';
   organicmovement = q.organic_movement || '';
   app142estimate = q.app_142_estimate || '';
-  
 
-  
+
+
   category           = q.category || '';
   purchaser          = q.added_by || '';
   if (purchaser.includes('Jan')) purchaser = 'JJ';
