@@ -117,7 +117,7 @@ document.querySelector('#search-button').addEventListener("click", () => {
 
   // wait for token to be available, then run the search
   let intervalIds = setInterval(function retryClickingSearchBar() {
-    if (token && token.length === 40) {
+    if (token && token.length === 47) {
       clearInterval(intervalIds);
       getEvents(xanoUrl);
     }
