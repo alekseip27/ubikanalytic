@@ -157,7 +157,7 @@ function getdata(){
     intervalIds = setInterval(retryClickingSearchBar, 1000);
     
     function retryClickingSearchBar() {
-    if (token.length === 40) {
+    if (token.length === 47) {
     // Source instructions first, so the event's source is known when the event is shown
     // (previously both ran at once and #purchasesource could stay empty)
     initializeSourceInstructions().then(getdata)
