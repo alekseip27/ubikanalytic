@@ -5,7 +5,7 @@ const CARD_BASE    = 'https://shibuy.co:8443';
 const QUEUE_PATH   = '/buy-queue';
 const NY_TZ        = 'America/New_York';
 const POLL_MS      = 8000;
-const TOKEN_LENGTH = 40;
+const TOKEN_LENGTH = 47;
 const EMAIL_RE     = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 // Formats accepted for `added_timestamp` / `#purchaserequest` (read as New York time).
