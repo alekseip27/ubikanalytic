@@ -370,7 +370,7 @@ document.getElementById('rightarrow').addEventListener('click', function() {
     let intervalIds;
 
 function retryClickingSearchBar() {
-    if (token.length === 40) {
+    if (token.length === 47) {
         constructURL()
     clearInterval(intervalIds);
     }}
