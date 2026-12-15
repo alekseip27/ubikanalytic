@@ -2,7 +2,7 @@ let intervalIdx;
 let sourcesinit = false
 
 function initsource() {
-    if (token.length === 40) {
+    if (token.length === 47) {
 		    initializeSourceInstructions()
     clearInterval(intervalIdx);
     }}
