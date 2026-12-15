@@ -187,8 +187,7 @@ async function loadEventDetails() {
 }
 
 function retryClickingSearchBar() {
-    // Wait until the auth script has set the 40-character API token.
-    if (typeof token !== 'string' || token.length !== 40) {
+    if (typeof token !== 'string' || token.length !== 47) {
         return;
     }
 
