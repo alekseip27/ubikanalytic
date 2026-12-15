@@ -168,7 +168,7 @@ let intervalIds;
 intervalIds = setInterval(retryClickingSearchBar, 250);
 
 function retryClickingSearchBar() {
-if (token.length === 40) {
+if (token.length === 47) {
 document.querySelector('#loading').style.display = "none";
 document.querySelector('#flexbox').style.display = "flex";
 getEvents()
