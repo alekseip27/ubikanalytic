@@ -263,7 +263,7 @@ document.querySelector('#search-button').addEventListener("click", () => {
   let xanoUrl = baseUrl + params.join('&');
 
   let intervalIds = setInterval(function retryClickingSearchBar() {
-    if (token && token.length === 40) {
+    if (token && token.length === 47) {
       clearInterval(intervalIds);
       getEvents(xanoUrl);
     }
