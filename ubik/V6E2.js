@@ -1,6 +1,6 @@
 let intervalIds;
 function retryClickingSearchBar() {
-    if (token.length === 40) {
+    if (token.length === 47) {
 	initializeSourceInstructions()
     clearInterval(intervalIds);
     }}
