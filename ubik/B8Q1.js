@@ -138,7 +138,7 @@
     // ============================================================
 
     function hasToken() {
-        return typeof token === 'string' && token.length === 40;
+        return typeof token === 'string' && token.length === 47;
     }
 
     function authHeaders() {
