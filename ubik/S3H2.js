@@ -500,7 +500,7 @@ async function updateSummaryTotals(baseUrl, filterQuery, force = false) {
 // Auto-run once token is ready (keeps your behavior)
 let tokenWaitIntervalId = null;
 function retryWhenTokenReady() {
-  if (typeof token === 'string' && token.length === 40) {
+  if (typeof token === 'string' && token.length === 47) {
     constructURL();
     clearInterval(tokenWaitIntervalId);
     tokenWaitIntervalId = null;
