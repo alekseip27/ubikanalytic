@@ -1,7 +1,6 @@
 // ────────────────────────────────────────────────────────────────────────────
 // EDIT EVENT PAGE  (…/edit-event?id=<buying-queue id>)
 //
-// Depends on a global `token` (40-char API token) set by another script on the
 // page. moment-timezone is used for the timestamp if it is loaded, but it is
 // no longer required. jQuery is no longer required.
 // ────────────────────────────────────────────────────────────────────────────
@@ -70,7 +69,7 @@
   /** `token` lives in another script; typeof avoids a ReferenceError if it isn't there yet. */
   function getToken() {
     // eslint-disable-next-line no-undef
-    return (typeof token === 'string' && token.length === 40) ? token : null;
+    return (typeof token === 'string' && token.length === 47) ? token : null;
   }
 
   function authHeaders(extra) {
